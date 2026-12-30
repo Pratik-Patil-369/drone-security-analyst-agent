@@ -180,12 +180,23 @@ def test_health_and_cors_vercel_origins():
     assert "llm_configured" in body
 
     for origin in (
-        "https://flytbase-drone-security-agent.vercel.app",
-        "https://flytbase-drone-security-agent-git-main-demo.vercel.app",
+        "https://drone-security-analyst-agent-three.vercel.app",
+        "https://drone-security-analyst-agent-git-main-pratik.vercel.app",
         "http://localhost:5173",
     ):
         resp = client.get("/health", headers={"Origin": origin})
         assert resp.headers.get("access-control-allow-origin") == origin
 
-    bad = client.get("/health", headers={"Origin": "https://evil-vercel.app"})
-    assert "access-control-allow-origin" not in bad.headers
+    for bad_origin in (
+        "https://evil-vercel.app",
+        "https://unrelated-attacker.vercel.app",
+    ):
+        bad = client.get("/health", headers={"Origin": bad_origin})
+        assert "access-control-allow-origin" not in bad.headers
+
+    # Threshold cache isolation: analyzing at 0.90 must not overwrite default GET (0.45)
+    high = client.post("/api/scenarios/full_24h/analyze?surprise_threshold=0.90")
+    assert high.status_code == 200
+    default_get = client.get("/api/scenarios/full_24h")
+    assert default_get.status_code == 200
+    assert default_get.json()["metrics"]["token_savings_pct"] < high.json()["metrics"]["token_savings_pct"]

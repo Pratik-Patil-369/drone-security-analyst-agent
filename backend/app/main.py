@@ -36,7 +36,11 @@ _default_origins = [
 _extra_origins = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 _allow_origins = list(dict.fromkeys(_default_origins + _extra_origins))
 _allow_origin_regex = (
-    os.getenv("ALLOWED_ORIGIN_REGEX", r"^https://[a-zA-Z0-9-]+\.vercel\.app$").strip() or None
+    os.getenv(
+        "ALLOWED_ORIGIN_REGEX",
+        r"^https://drone-security-analyst-agent(-[a-zA-Z0-9-]+)?\.vercel\.app$",
+    ).strip()
+    or None
 )
 
 app.add_middleware(
@@ -49,9 +53,15 @@ app.add_middleware(
 )
 
 frame_index = HybridFrameIndex()
-# In-memory cache of raw frames (supports live custom frame injection) & latest analysis results
+# In-memory cache of raw frames (supports live custom frame injection) & threshold-keyed analysis results
 _scenario_frames: dict[str, list[RawFrameInput]] = {sid: list(data["frames"]) for sid, data in SCENARIOS.items()}
-_analysis_cache: dict[str, ScenarioAnalysisResult] = {}
+_analysis_cache: dict[tuple[str, float], ScenarioAnalysisResult] = {}
+
+
+def _clear_scenario_cache(sid: str) -> None:
+    stale = [key for key in _analysis_cache if key[0] == sid]
+    for key in stale:
+        _analysis_cache.pop(key, None)
 
 
 def _meta(sid: str) -> ScenarioMeta:
@@ -69,10 +79,12 @@ def _meta(sid: str) -> ScenarioMeta:
 async def _ensure_analyzed(sid: str, surprise_threshold: float = 0.45, force: bool = False) -> ScenarioAnalysisResult:
     if sid not in SCENARIOS:
         raise HTTPException(status_code=404, detail=f"Unknown scenario_id: {sid}")
-    if not force and sid in _analysis_cache:
-        return _analysis_cache[sid]
+    thr_key = round(float(surprise_threshold), 2)
+    cache_key = (sid, thr_key)
+    if not force and cache_key in _analysis_cache:
+        return _analysis_cache[cache_key]
     frames, alerts, episodes, memory, metrics, summary = await analyze_frames(
-        sid, _scenario_frames[sid], surprise_threshold=surprise_threshold
+        sid, _scenario_frames[sid], surprise_threshold=thr_key
     )
     frame_index.replace_scenario(sid, frames, alerts, episodes)
     res = ScenarioAnalysisResult(
@@ -84,7 +96,7 @@ async def _ensure_analyzed(sid: str, surprise_threshold: float = 0.45, force: bo
         entity_memory=memory,
         metrics=metrics,
     )
-    _analysis_cache[sid] = res
+    _analysis_cache[cache_key] = res
     return res
 
 
@@ -117,8 +129,11 @@ async def analyze_scenario(
 
 
 @app.get("/api/scenarios/{scenario_id}", response_model=ScenarioAnalysisResult)
-async def get_scenario(scenario_id: str) -> ScenarioAnalysisResult:
-    return await _ensure_analyzed(scenario_id)
+async def get_scenario(
+    scenario_id: str,
+    surprise_threshold: float = Query(default=0.45, ge=0.0, le=1.0),
+) -> ScenarioAnalysisResult:
+    return await _ensure_analyzed(scenario_id, surprise_threshold=surprise_threshold)
 
 
 @app.post("/api/scenarios/{scenario_id}/reset", response_model=ScenarioAnalysisResult)
@@ -126,6 +141,7 @@ async def reset_scenario(scenario_id: str) -> ScenarioAnalysisResult:
     if scenario_id not in SCENARIOS:
         raise HTTPException(status_code=404, detail=f"Unknown scenario_id: {scenario_id}")
     _scenario_frames[scenario_id] = list(SCENARIOS[scenario_id]["frames"])
+    _clear_scenario_cache(scenario_id)
     return await _ensure_analyzed(scenario_id, force=True)
 
 
@@ -150,6 +166,7 @@ async def inject_frame(scenario_id: str, payload: CustomFrameRequest) -> Scenari
         ),
     )
     _scenario_frames[scenario_id].append(new_frame)
+    _clear_scenario_cache(scenario_id)
     return await _ensure_analyzed(scenario_id, force=True)
 
 

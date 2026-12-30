@@ -6,6 +6,11 @@ A surprise-gated **3-tier Drone Security Analyst Agent** combining:
 3. **Tier-2 Contextual Narrator** (`Gemini 2.5 Flash` when `GEMINI_API_KEY` is set, with a rock-solid **deterministic local fallback**).
 4. **Tier-3 Hybrid Frame Index** (SQLite + FTS5 + TF-IDF cosine semantic similarity, *VideoRAG ACL 2025* inspired) powering sub-second search and **grounded Follow-Up Q&A with clickable frame citations**.
 
+## Live Demo
+- **Frontend (Vercel):** https://drone-security-analyst-agent-three.vercel.app/
+- **Backend API (Render):** https://flytbase-drone-security-api-fh5k.onrender.com (`/health` check)
+- *Note:* Render free tier may sleep when idle (~30–50s cold start on first request). If `GEMINI_API_KEY` is not configured, the backend automatically runs in deterministic fallback mode so all alerts, indexing, and cited Q&A remain fully functional.
+
 ## Quick Start (Local)
 
 ### Backend (FastAPI)
