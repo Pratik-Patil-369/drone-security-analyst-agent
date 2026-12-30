@@ -84,26 +84,33 @@ export const DroneHud: React.FC<Props> = ({ frame, surpriseThreshold, zoneLabel,
               </div>
             ) : (
               frame.entities.slice(0, 2).map((ent) => {
-                const boxCol =
-                  frame.severity === 'critical'
-                    ? '#ef4444'
-                    : ent.visit_count >= 2 || frame.severity === 'high'
-                      ? '#f59e0b'
-                      : '#e4e4e7'
+                const isCritical = frame.severity === 'critical'
+                const isAlert = ent.visit_count >= 2 || frame.severity === 'high'
+                const boxCol = isCritical ? '#ef4444' : isAlert ? '#f97316' : '#e4e4e7'
+                const tagCls = isCritical
+                  ? 'bg-red-500 text-white'
+                  : isAlert
+                    ? 'bg-orange-500 text-zinc-950'
+                    : 'bg-zinc-200 text-zinc-950'
                 return (
                   <div
                     key={ent.entity_key}
-                    className="relative min-w-[112px] px-3 py-1.5 text-center"
-                    style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+                    className="relative mt-2.5 min-w-[118px] px-3 pb-1.5 pt-2.5 text-center"
+                    style={{
+                      backgroundColor: 'rgba(0,0,0,0.52)',
+                      border: `1px solid ${boxCol}66`,
+                    }}
                   >
+                    <span
+                      className={`absolute -top-2.5 left-1 rounded-[2px] px-1.5 py-[1px] font-mono text-[8.5px] font-bold uppercase tracking-wide shadow-sm ${tagCls}`}
+                    >
+                      {ent.label}
+                    </span>
                     <span className="absolute left-0 top-0 h-2 w-2 border-l-2 border-t-2" style={{ borderColor: boxCol }} />
                     <span className="absolute right-0 top-0 h-2 w-2 border-r-2 border-t-2" style={{ borderColor: boxCol }} />
                     <span className="absolute bottom-0 left-0 h-2 w-2 border-b-2 border-l-2" style={{ borderColor: boxCol }} />
                     <span className="absolute bottom-0 right-0 h-2 w-2 border-b-2 border-r-2" style={{ borderColor: boxCol }} />
-                    <div className="text-[11px] font-semibold" style={{ color: boxCol }}>
-                      {ent.label}
-                    </div>
-                    <div className="text-[10px] text-zinc-400">
+                    <div className="text-[10.5px] font-medium text-zinc-100">
                       {ent.action}
                       {ent.visit_count >= 2 ? ` · seen ${ent.visit_count}×` : ''}
                     </div>
@@ -113,11 +120,15 @@ export const DroneHud: React.FC<Props> = ({ frame, surpriseThreshold, zoneLabel,
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-mono text-[9.5px] text-zinc-400">
-            <span className="whitespace-nowrap">Alt {frame.telemetry.altitude_m.toFixed(0)}m</span>
-            <span className="whitespace-nowrap">Speed {frame.telemetry.speed_mps.toFixed(1)} m/s</span>
-            <span className="whitespace-nowrap">
-              Battery{' '}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 font-mono text-[9.5px] text-zinc-300">
+            <span className="whitespace-nowrap rounded border border-zinc-800/90 bg-black/55 px-1.5 py-0.5">
+              <span className="text-zinc-500">ALT</span> {frame.telemetry.altitude_m.toFixed(0)}m
+            </span>
+            <span className="whitespace-nowrap rounded border border-zinc-800/90 bg-black/55 px-1.5 py-0.5">
+              <span className="text-zinc-500">SPD</span> {frame.telemetry.speed_mps.toFixed(1)} m/s
+            </span>
+            <span className="whitespace-nowrap rounded border border-zinc-800/90 bg-black/55 px-1.5 py-0.5">
+              <span className="text-zinc-500">BAT</span>{' '}
               <span className={frame.telemetry.battery_pct < 25 ? 'font-semibold text-red-400' : 'text-emerald-400'}>
                 {frame.telemetry.battery_pct.toFixed(0)}%
               </span>

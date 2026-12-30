@@ -41,10 +41,18 @@ const SEV_BADGE: Record<Severity, string> = {
 
 const SEV_STRIPE: Record<Severity, string> = {
   critical: 'border-l-red-500',
-  high: 'border-l-amber-500',
+  high: 'border-l-orange-500',
   medium: 'border-l-blue-500',
   low: 'border-l-emerald-500',
   none: 'border-l-zinc-700',
+}
+
+const SEV_ICON_TILE: Record<Severity, string> = {
+  critical: 'bg-red-500/90 text-white border-red-400/50',
+  high: 'bg-orange-500/90 text-zinc-950 border-orange-400/50',
+  medium: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+  low: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  none: 'bg-zinc-800 text-zinc-400 border-zinc-700',
 }
 
 const ZONE_OPTIONS = [
@@ -434,7 +442,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-2.5 px-4 py-2.5">
+      <main className="mx-auto max-w-[1440px] space-y-2.5 px-4 pb-5 pt-2.5">
         {error && (
           <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs text-red-300">
             API Error: {error}
@@ -657,18 +665,33 @@ export default function App() {
                             activeFrame.frame_number >= a.frame_number &&
                             activeFrame.frame_number <= endFrame
                           const isAcked = ackedIds.has(a.id)
+                          const SevIcon =
+                            a.severity === 'critical'
+                              ? ShieldAlert
+                              : a.severity === 'high'
+                                ? AlertTriangle
+                                : a.severity === 'medium'
+                                  ? Activity
+                                  : Zap
                           return (
                             <div
                               key={a.id}
-                              className={`flex items-start justify-between gap-2 border-b border-l-2 border-b-zinc-800/80 px-3 py-2.5 transition ${SEV_STRIPE[a.severity]} ${
+                              className={`flex items-start justify-between gap-2.5 border-b border-l-2 border-b-zinc-800/80 px-3 py-2.5 transition ${SEV_STRIPE[a.severity]} ${
                                 isSelected ? 'bg-orange-500/[0.06] ring-1 ring-inset ring-orange-500/30' : 'hover:bg-white/[0.025]'
-                              } ${isAcked ? 'opacity-45' : ''}`}
+                              } ${isAcked ? 'opacity-55' : ''}`}
                             >
                               <button
                                 type="button"
                                 onClick={() => jumpToFrameNumber(a.frame_number, true)}
-                                className="min-w-0 flex-1 text-left"
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                               >
+                                <span
+                                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border ${SEV_ICON_TILE[a.severity]}`}
+                                  aria-hidden="true"
+                                >
+                                  <SevIcon className="h-3.5 w-3.5" />
+                                </span>
+                                <span className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-xs font-semibold text-zinc-100">{a.title}</span>
                                   {a.escalated_from && (
@@ -691,6 +714,7 @@ export default function App() {
                                   <span className="font-semibold text-orange-400">Action: </span>
                                   {a.recommendation}
                                 </p>
+                                </span>
                               </button>
 
                               <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -702,14 +726,18 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => toggleAck(a.id)}
-                                  className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[9.5px] transition ${
+                                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9.5px] font-medium transition ${
                                     isAcked
-                                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                                       : 'border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:text-white'
                                   }`}
                                   title={isAcked ? 'Undo acknowledgment' : 'Acknowledge alert'}
                                 >
-                                  <Check className="h-2.5 w-2.5" />
+                                  {isAcked ? (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                  ) : (
+                                    <Check className="h-2.5 w-2.5" />
+                                  )}
                                   {isAcked ? 'Acked' : 'Ack'}
                                 </button>
                               </div>
