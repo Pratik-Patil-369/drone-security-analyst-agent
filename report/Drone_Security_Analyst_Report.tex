@@ -1,0 +1,189 @@
+\documentclass[letterpaper,9pt]{article}
+
+\usepackage[margin=0.38in, top=0.34in, bottom=0.46in, footskip=14pt]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{accent}{HTML}{C2410C}
+\definecolor{slateink}{HTML}{18181B}
+\definecolor{mutedbg}{HTML}{F4F4F5}
+\definecolor{bordercol}{HTML}{D4D4D8}
+
+\titleformat{\section}{\small\bfseries\color{accent}}{}{0em}{}[\vspace{-2pt}\color{bordercol}\titlerule]
+\titlespacing*{\section}{0pt}{4pt}{2pt}
+\linespread{0.90}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\setlist[itemize]{leftmargin=1.25em, itemsep=0.6pt, topsep=1pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.25em, itemsep=0.6pt, topsep=1pt, parsep=0pt}
+
+\begin{document}
+\small
+\color{slateink}
+
+\begin{center}
+  {\LARGE \textbf{Drone Security Analyst Agent}} \\[1.5pt]
+  {\normalsize Technical Design, Experimentation \& Evaluation Report --- FlytBase Agentic AI Engineer Assignment} \\[2pt]
+  \footnotesize Pratik Rajendra Patil $\cdot$ B.Tech.\ CSBS (2023--2027), Pune $\cdot$ \href{mailto:pratikrpatil.work@gmail.com}{pratikrpatil.work@gmail.com} $\cdot$ December 2026
+\end{center}
+\vspace{-4pt}
+\color{accent}\hrule height 1pt\color{slateink}
+\vspace{3pt}
+
+\section{1. Feature Spec \& Problem Value}
+Autonomous Drone-in-a-Box (DiAB) deployments turn a single docked drone into a 24/7 perimeter patrol asset. The bottleneck is no longer flight hardware---it is \textbf{operator attention}. Guards cannot review hours of empty footage, and naive per-frame detectors flood consoles with duplicate alarms from shadows, wind, or authorized vehicles.
+\begin{itemize}
+  \item \textbf{Zero alarm fatigue:} Correlate GPS zone, altitude, battery, and link quality with visual descriptions to emit \textbf{deduplicated alerts} with concrete dispatch recommendations.
+  \item \textbf{Whole-patrol temporal memory:} Track persistent entities across frames to catch multi-step patterns (e.g., \textit{``Blue Ford F150 entered twice --- 08:12 \& 12:00''} and \textit{``Person loitering at Main Gate, 80--90s dwell''}).
+  \item \textbf{Instant forensic recall:} Maintain a hybrid frame-by-frame index queryable by timestamp, zone, object, severity, or natural-language follow-up Q\&A with clickable frame citations.
+\end{itemize}
+
+\section{2. Approach \& 3-Tier Surprise-Gated Cascade Architecture}
+Instead of sending every frame blindly to an LLM/VLM, the pipeline implements a \textbf{3-Tier Surprise-Gated Cascade} informed by five streaming-video and memory papers: \textit{SURGE (2025/26)} (surprise-guided pruning), \textit{EFS (ICLR 2026)} (event-anchored episode grouping), \textit{VideoAgent/VideoAgent2 (NeurIPS 2026)} (temporal entity memory), \textit{VideoRAG (ACL 2025)} (hybrid retrieval), and \textit{StreamingVLM (MIT, 2025) / ReKV (ICLR 2025)} (decoupling live ingestion from on-demand Q\&A).
+
+\vspace{2pt}
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=bordercol, fill=mutedbg, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, minimum height=8mm},
+  gate/.style={draw=accent, fill=orange!6, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, minimum height=8mm},
+  arr/.style={-{Stealth[length=1.8mm]}, semithick, color=slateink}
+]
+  \node[box, text width=2.25cm] (in) at (0,0) {\textbf{Telemetry + Frames}\\5 Scenarios + Live Injector};
+  \node[gate, text width=2.95cm] (t1) at (3.25,0) {\textbf{Tier 1: Edge Gate}\\Surprise $[0,1]$, entity memory, negation filter, episodes};
+  \node[box, text width=2.85cm] (rules) at (7.05,0.80) {\textbf{Deterministic Rules}\\Always on: breach, loiter, repeat, battery/link};
+  \node[box, text width=2.85cm] (llm) at (7.05,-0.80) {\textbf{Tier 2: LLM Narrator}\\Gemini 2.5 Flash or fallback (if $\ge \tau$ or alert)};
+  \node[box, text width=2.5cm] (t3) at (10.65,0) {\textbf{Tier 3: Hybrid Index}\\SQLite FTS5 + TF-IDF cosine + metadata};
+  \node[box, text width=2.3cm] (ui) at (13.75,0) {\textbf{Tactical Console}\\Map, HUD, Alerts, Search \& Cited Q\&A};
+
+  \draw[arr] (in) -- (t1);
+  \draw[arr] (t1.east) -- ++(2.5mm,0) |- (rules.west);
+  \draw[arr] (t1.east) -- ++(2.5mm,0) |- (llm.west);
+  \draw[arr] (rules.east) -| ([xshift=-2.5mm]t3.west) -- (t3.west);
+  \draw[arr] (llm.east) -| ([xshift=-2.5mm]t3.west) -- (t3.west);
+  \draw[arr] (t3) -- (ui);
+\end{tikzpicture}
+\end{center}
+\vspace{-2pt}
+
+\textbf{Decoupling Rules from the LLM:} Hard invariants---after-hours (22:00--05:00), loitering dwell ($\ge 30$s, \texttt{HIGH$\rightarrow$CRITICAL}), perimeter climbing/tampering, repeat vehicles ($\ge 2\times$), and battery/link limits ($<20\%$ / $<75\%$)---fire deterministically with zero hallucination. \textbf{Rule alerts always bypass $\tau$}, so aggressive cost tuning never misses a threat.
+
+\section{3. Experimentation: Verified Results Across All 5 Scenarios \& Threshold Sweep}
+All metrics below come directly from the deployed pipeline under one unified cost model: \textbf{340 input tokens/checked frame} and \textbf{18 tokens/skipped edge metadata summary} at \$0.15/1M input tokens (naive 1 FPS baseline: \textbf{\$4.41/drone/day}).
+
+\begin{table}[h!]
+\vspace{-4pt}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l r r r r r X}
+\toprule
+\textbf{Scenario ($\tau = 0.45$)} & \textbf{Frames} & \textbf{AI / Skip} & \textbf{Token Save} & \textbf{\$/day} & \textbf{Alerts (Raw)} & \textbf{Key Validated Outcome} \\
+\midrule
+Full 24h Mixed Incident & 20 & 11 / 9 & \textbf{42.6\%} & \$2.53 & 5 (7, $-28.6\%$) & 2 crit, 1 high, 2 med; F150 2$\times$ caught \\
+Repeat Vehicle Entry & 10 & 6 / 4 & 37.9\% & \$2.74 & 1 (1) & \texttt{blue\_ford\_f150} 2nd entry at 12:00 \\
+Midnight Gate Loitering & 6 & 4 / 2 & 31.6\% & \$3.02 & \textbf{1 (3, $-66.7\%$)} & Escalated \texttt{HIGH}$\rightarrow$\texttt{CRIT} (90s dwell) \\
+Perimeter Fence Breach & 6 & 4 / 2 & 31.6\% & \$3.02 & 4 (4) & Immediate breach + unlit SUV alerts \\
+Normal Quiet Patrol & 8 & 1 / 7 & \textbf{82.9\%} & \textbf{\$0.76} & \textbf{0 (0)} & Zero false positives; dog logged cleanly \\
+\bottomrule
+\end{tabularx}
+\vspace{-5pt}
+\end{table}
+
+\textbf{Surprise-Gate Threshold Sweep (\texttt{Full 24h Mixed Incident}):} Moving $\tau$ directly demonstrates the cost-vs-context trade-off:
+\begin{table}[h!]
+\vspace{-4pt}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{l c c c c c c X}
+\toprule
+\textbf{Threshold $\tau$} & \textbf{0.00 (Naive)} & \textbf{0.25} & \textbf{0.45 (Default)} & \textbf{0.60} & \textbf{0.75} & \textbf{0.90} & \textbf{Operational Effect} \\
+\midrule
+AI-Checked / Total & 20 / 20 & 12 / 20 & 11 / 20 & 11 / 20 & 10 / 20 & 7 / 20 & Rules keep all \textbf{5/5 alerts} even at 0.90 \\
+Token Savings (\%) & 0.0\% & 37.9\% & \textbf{42.6\%} & 42.6\% & 47.4\% & \textbf{61.6\%} & Empty, static \& routine frames pruned \\
+Est.\ Cost / Drone / Day & \$4.41 & \$2.74 & \textbf{\$2.53} & \$2.53 & \$2.32 & \textbf{\$1.70} & Matches savings ratio to the penny \\
+\bottomrule
+\end{tabularx}
+\vspace{-4pt}
+\end{table}
+
+\textbf{Honest Scope Note:} Incident-dense short clips (6--20 frames) naturally yield 31--43\% savings because threats dominate the clip; on continuous 24h patrols where 90--95\% of frames are empty (like \textit{Normal Quiet Patrol} at 82.9\%), cascade savings reach 83--94\%.
+
+\section{4. Assumptions \& Tool Choices}
+\begin{itemize}
+  \item \textbf{Simulated video frames:} Paired text descriptions + GPS/zone/battery telemetry keep the live demo fast, reproducible, and GPU-free. Production swaps Tier 1 to edge \textbf{YOLO/ByteTrack + optical-flow/DINO} on dock-side Jetson compute.
+  \item \textbf{SQLite (FTS5 + TF-IDF) vs.\ external Vector DB:} Zero-dependency reliability on Render free tier with exact lexical + cosine retrieval. Production swaps cleanly to \textbf{TimescaleDB + pgvector/Qdrant}.
+  \item \textbf{Gemini 2.5 Flash + local fallback:} Low latency and 100\% uptime even without API keys; matte charcoal + safety-orange \textbf{React + Vite + SVG Tactical Map} loads sub-second with zero external map API keys.
+\end{itemize}
+
+\newpage
+
+\section{5. End-to-End QA Audit: 7 Real Bugs Caught \& Fixed}
+Before submission, I ran an automated backend edge-case probe and a first-time-reviewer visual QA pass across desktop (1440$\times$900) and tablet (1024$\times$768) viewports, catching and fixing \textbf{7 real defects}:
+\begin{itemize}
+  \item \textbf{Negation phantom entities:} \textit{``no people visible''} in \textit{Midnight Loitering} Frame~\#6 falsely extracted a \texttt{Driver} entity, and \textit{``now clear after person walks away''} inflated baseline alert counts. Added regex negation stripping and exit-action exclusion.
+  \item \textbf{Severity escalation desync:} \textit{AFTER\_HOURS\_LOITERING} escalated in-place from \texttt{HIGH} to \texttt{CRITICAL} at 40s dwell, leaving HUD, Timeline, and Tracked tab showing \texttt{HIGH} while Alerts showed \texttt{CRITICAL}. Synced escalated severity back onto the start frame and episode with an explicit \texttt{HIGH$\rightarrow$CRITICAL} badge.
+  \item \textbf{Flat Surprise Gate dead zone:} Early scores clustered all entities at $0.72$--$1.00$ and empty scenes at $0.10$--$0.22$, so sliding $\tau$ from $0.25$ to $0.70$ changed zero frames. Recalibrated scoring across empty, static-object (forklift), benign animal, routine vehicle, repeat visit, and threat tiers.
+  \item \textbf{Search \& FTS5 safety:} Hyphenated \textit{``F-150''} and \textit{``midnight''} returned 0 hits, stop-words made \textit{``Show all truck events''} match empty frames, and uppercase \texttt{OR} leaked into FTS5 as a boolean operator. Added normalization, stop-word filtering, scenario-scoped FTS5 quoting, and inclusive \texttt{HH:MM} bounds.
+  \item \textbf{Cost math \& ordinal polish:} Reconciled \texttt{\$/day} directly with \texttt{cascade\_tokens / naive\_tokens} (removing a 2-point mismatch), fixed hardcoded \textit{``3nd visit today''} $\rightarrow$ \textit{``3rd''}, and handled out-of-order injected timestamps cleanly.
+  \item \textbf{Responsive UI \& accessibility:} Fixed clipped right-panel tabs and silent scenario-strip overflow at 1024$\times$768, un-stuck wrapped headers, added backing pills under SVG map zone labels so flight paths never obscure text, added \texttt{MEDIUM} bar color to the Activity Timeline, separated Alert selection from \texttt{Ack} buttons, and resolved \texttt{favicon.ico} 404 + form \texttt{<label htmlFor>} bindings.
+  \item \textbf{Q\&A intent gaps:} Added grounded handlers for drone battery/link health and patrol frame counts, returning exact clickable frame citations instead of generic cosine fallback matches.
+\end{itemize}
+
+\section{6. Automated Testing \& Verification Results}
+All fixes are guarded by an expanded \textbf{Pytest suite (9/9 passed in 0.13s)}, a clean TypeScript/Vite build (\texttt{npm run build} green in 1.29s), and live browser verification:
+\begin{table}[h!]
+\vspace{-4pt}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Test Case} & \textbf{Verified Behavior} \\
+\midrule
+\texttt{test\_repeat\_vehicle\_detected\_twice} & Confirms \texttt{blue\_ford\_f150} persists and emits 1 \texttt{REPEAT\_VEHICLE} at 12:00. \\
+\texttt{test\_midnight\_loitering\_alert\_and\_deduplication} & Confirms 1 deduplicated \texttt{CRITICAL} alert, \texttt{HIGH$\rightarrow$CRITICAL} escalation, and HUD/episode sync. \\
+\texttt{test\_negation\_and\_departure\_no\_phantom\_people} & Verifies \textit{``no people visible''} and \textit{``walks away''} emit zero phantom entities. \\
+\texttt{test\_perimeter\_breach\_critical\_alert} & Verifies climbing/tampering raises \texttt{CRITICAL} breach alert with dispatch steps. \\
+\texttt{test\_normal\_patrol\_zero\_false\_alarms\_and\_cost\_savings} & Confirms 0 false positives, 7/8 frames skipped, and 82.9\% token savings. \\
+\texttt{test\_threshold\_sweep\_and\_cost\_math\_reconcile} & Verifies monotonic frame drop across $\tau \in \{0.25, 0.45, 0.75\}$ and exact \texttt{\$/day} math. \\
+\texttt{test\_ordinal\_third\_visit\_and\_out\_of\_order\_inject} & Verifies \textit{``3rd visit today''} and after-hours unlit vehicle alert on injected frame. \\
+\texttt{test\_hybrid\_index\_query\_by\_object\_time\_and\_safety} & Verifies \textit{``truck''}, \textit{``F-150''}, \textit{``midnight''}, \texttt{HH:MM}, and FTS5 injection escaping. \\
+\texttt{test\_followup\_qa\_grounded\_with\_citations} & Verifies repeat-vehicle, object-inventory, truck, battery (17\%), and frame-count Q\&A. \\
+\bottomrule
+\end{tabularx}
+\vspace{-4pt}
+\end{table}
+
+\section{7. Production Scalability (1 Drone $\rightarrow$ 1,000 Drones)}
+At 1 FPS, one drone produces \textbf{86,400 frames/day}. Under the unified cost model (340 tokens/checked, 18 tokens/skipped @ \$0.15/1M):
+\begin{itemize}
+  \item \textbf{Naive per-frame VLM:} \$4.41/drone/day $\rightarrow$ \textbf{$\sim$\$132,300/month} across 1,000 drones (plus prohibitive WAN uplink bandwidth).
+  \item \textbf{Edge Surprise-Gated Cascade (5--10\% keyframes forwarded):} \textbf{\$0.43--\$0.65/drone/day} $\rightarrow$ \textbf{$\sim$85--90\% cost reduction} with sub-second local rule alerting (vs.\ \$0.76/day measured directly on \textit{Normal Quiet Patrol}).
+  \item \textbf{Fleet Stack:} MQTT/Kafka partitioned by \texttt{site\_id/drone\_id} $\rightarrow$ dock-side \textbf{Jetson Orin Nano} (YOLO/ByteTrack + optical-flow/DINO surprise filter) $\rightarrow$ async queue batching $3\times 3$ keyframe grids to VLM workers $\rightarrow$ \textbf{TimescaleDB} (7d hot / 90d warm) + \textbf{pgvector/Qdrant} + S3 cold archive.
+\end{itemize}
+
+\section{8. AI Tool Usage, New Tools Learned \& Next Steps}
+\textbf{How AI tools were used (specifics):} I started by authoring \texttt{FEATURE\_SPEC.md} and \texttt{ARCHITECTURE.md}, surveyed 2025--2026 streaming-video papers (\textit{SURGE, EFS, VideoRAG, StreamingVLM, ReKV, VideoAgent2}), used coding agents to scaffold the FastAPI backend and React tactical console, and ran critical human-directed QA passes that uncovered the 7 real bugs documented in Section~5 (most notably the \textit{``no people visible''} negation bug, flat Surprise Gate dead zone, FTS5 \texttt{OR} leak, and escalation desync).
+
+\textbf{New concepts/tools learned:} Surprise-guided visual token pruning (\textit{SURGE}), event-anchored temporal segmentation (\textit{EFS}), safe SQLite FTS5 + TF-IDF hybrid grounding, and decoupling deterministic safety invariants from LLM narration.
+
+\textbf{Next steps with two more weeks:}
+\begin{enumerate}
+  \item Replace simulated text frames with live \textbf{RTSP/WHEP drone video} via OpenCV + ByteTrack + Qwen2.5-VL/CLIP, geo-projecting 2D detections to GPS coordinates using gimbal pitch/yaw and altitude.
+  \item Benchmark recall, precision, and false-alarm rate per patrol hour on real aerial surveillance datasets while migrating SQLite/TF-IDF to \textbf{PostgreSQL + pgvector + TimescaleDB}.
+  \item Wire operator \texttt{Ack} / \textit{false-positive} feedback into per-zone adaptive surprise thresholds and expose live Prometheus metrics.
+\end{enumerate}
+
+\section{9. Deployment Snapshot \& Demo Guide}
+\textbf{Live stack:} Backend containerized for \textbf{Render} (\texttt{render.yaml}, FastAPI + SQLite FTS5, optional \texttt{GEMINI\_API\_KEY} with zero-downtime fallback) and frontend configured for \textbf{Vercel} (\texttt{frontend/vercel.json}, \texttt{VITE\_API\_URL} pointing to Render, cold-start wake banner included). \textbf{Suggested 5-minute reviewer flow:} (1) Inspect \textit{Full 24h Mixed Incident} KPIs and click \textit{Person loitering} + \textit{Perimeter breach} alerts; (2) slide \textit{Skip quiet frames} from 0.25 $\rightarrow$ 0.90 to observe live token/cost trade-off with 5/5 alerts preserved; (3) search \textit{``F-150''} and \textit{``midnight''} in \textit{Search}; (4) ask \textit{``Is the drone battery healthy?''} in \textit{Ask AI} and click the citation; (5) inject a preset frame in \textit{Test Frame} and switch to \textit{Normal Quiet Patrol} to confirm zero false alarms.
+
+\end{document}
